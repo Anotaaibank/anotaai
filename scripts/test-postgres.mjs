@@ -39,15 +39,17 @@ async function dockerBackend(run, manifest) {
       created = true;
       execute('docker', dockerStartArguments(run, manifest.docker_image), {timeout: 180000});
       assertContainerLabels(labels(), run);
+      // The image first starts a socket-only bootstrap server, then restarts.
+      // Wait for the final TCP listener inside our isolated container.
       for (let n = 0; n < 60; n++) {
-        try {execute('docker', ['exec', run.name, 'pg_isready', '--username=postgres']); return;} catch {await delay(500);}
+        try {execute('docker', ['exec', run.name, 'pg_isready', '--host=127.0.0.1', '--username=postgres']); return;} catch {await delay(500);}
       }
       throw Error('Postgres descartável não ficou pronto.');
     },
     query(sql, database = run.database) {
       if (!created) throw Error('Container não iniciado.');
       assertContainerLabels(labels(), run);
-      return execute('docker', ['exec', '-i', run.name, 'psql', ...queryOptions, '--dbname=' + databaseName(database, run)], {input: sql});
+      return execute('docker', ['exec', '-i', run.name, 'psql', '--host=127.0.0.1', ...queryOptions, '--dbname=' + databaseName(database, run)], {input: sql});
     },
     async stop() {
       if (!created) return;
