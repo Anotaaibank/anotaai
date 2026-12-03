@@ -23,7 +23,7 @@ Cookies opacos são HttpOnly, Secure e SameSite, válidos por 24 horas. Tokens d
 
 Dockerfile usa Node 24, Next standalone, typecheck e testes antes de produzir a imagem. O contexto exclui dados, ambientes privados, logs e builds anteriores. O processo roda como usuário node.
 
-Há uma réplica e volume próprio `/data` para sessões e limitadores. `scripts/app-runtime.mjs` verifica a configuração e supervisiona servidor e worker; a saída de qualquer processo encerra o container para reinício. `ANOTA_RUN_WORKER=1` e `ANOTA_WORKER_URL=http://127.0.0.1:3000` mantêm o processamento interno. Mensagens: 1 segundo; convites: 5 segundos; lembretes: 30 segundos. O worker revalida remetente e propriedade antes de responder ou gravar.
+Há uma réplica e volume próprio `/data` para sessões e limitadores. `scripts/app-runtime.mjs` verifica a configuração e supervisiona servidor e worker; a saída de qualquer processo encerra o container para reinício. `ANOTA_RUN_WORKER=1` e `ANOTA_WORKER_URL=http://127.0.0.1:3000` mantêm o processamento interno. As verificações usam intervalos adaptativos: mensagens entre 1 e 30 segundos, convites entre 5 e 60 segundos, comunicados entre 3 e 60 segundos e lembretes a cada 60 segundos. Um webhook válido com mensagem nova inicia o processamento após a resposta. Falhas usam espera progressiva de até cinco minutos, respeitando Retry-After quando maior. O worker revalida remetente e propriedade antes de responder ou gravar.
 
 O Compose é uma alternativa com worker separado; não iniciar um segundo worker no processo web. Antes de aumentar réplicas, substituir sessões, limitadores e contexto em memória por armazenamento compartilhado. `/demo` retorna 404 em produção; nenhum exemplo é habilitado automaticamente.
 

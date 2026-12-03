@@ -11,11 +11,19 @@ export function cloudUser(user:CloudUser):User{return {id:user.id,email:user.ema
 export async function authFetch(path:string,method='GET',data?:unknown,bearer?:string,admin=false){
  const {url,key}=config(),access=admin?process.env.SUPABASE_SERVICE_ROLE_KEY:bearer;
  if(admin&&!access)throw new AppError('Configure o acesso do cadastro no servidor.',503);
- return fetch(url+'/auth/v1/'+path,{method,headers:{apikey:admin?access!:key,...(access?{Authorization:'Bearer '+access}:{}),'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(15000)});
+ let response:Response;
+ try{response=await fetch(url+'/auth/v1/'+path,{method,headers:{apikey:admin?access!:key,...(access?{Authorization:'Bearer '+access}:{}),'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data),cache:'no-store',signal:AbortSignal.timeout(15000)});}
+ catch{throw new AppError('O serviço de acesso está temporariamente indisponível. Tente novamente em alguns instantes.',503);}
+ if(response.status===402)throw new AppError('O serviço de acesso do Anotaí está bloqueado por um limite do provedor. A gestão precisa regularizar o serviço no Supabase.',503);
+ if(response.status===429)throw new AppError('Muitas tentativas de acesso. Aguarde alguns minutos antes de tentar novamente.',429);
+ if(response.status>=500)throw new AppError('O serviço de acesso está temporariamente indisponível. Tente novamente em alguns instantes.',503);
+ return response;
 }
 export async function loginCloud(email:string,password:string):Promise<CloudTokens>{
  let response=await authFetch('token?grant_type=password','POST',{email,password});
  if(!response.ok){
+  const error=await response.clone().json().catch(()=>({})) as {code?:string};
+  if(response.status!==400||error.code!=='invalid_credentials')throw new AppError(error.code==='email_not_confirmed'?'Confirme seu e-mail antes de entrar.':'E-mail ou senha inválidos.',401);
   const legacy=await service<{user_id:string;email:string;password_hash:string}|null>('rpc/anota_legacy_login','POST',{p_email:email});
   const encoded=legacy?.password_hash||'00000000000000000000000000000000:'+('00'.repeat(64));
   if(! /^[a-f0-9]{32}:[a-f0-9]{128}$/.test(encoded))throw new AppError('E-mail ou senha inválidos.',401);
