@@ -1,0 +1,6 @@
+# Independent deployment unit; never deploy the Tocto repository.
+[functions.minha-frota-private-auth]
+# This NEW endpoint authenticates its server caller and the fleet password itself.
+# Customer Auth JWTs do not grant access to this function.
+verify_jwt = false
+entrypoint = "./index.ts"
