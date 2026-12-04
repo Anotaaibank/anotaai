@@ -1,5 +1,6 @@
-import {createHash,randomBytes} from 'node:crypto';
+import {createHash,randomBytes,pbkdf2,timingSafeEqual} from 'node:crypto';
 import {cookies} from 'next/headers';
+import {promisify} from 'node:util';
 import {AppError,uuid,type User} from './model.ts';
 import {localDb} from './local-db.ts';
 import {authorizeIdentity} from './server.ts';
@@ -10,7 +11,7 @@ type Identity={email:string;version:string};
 const names=['ANOTA_FLEET_AUTH_URL','ANOTA_FLEET_BRIDGE_SECRET','ANOTA_FLEET_LOGIN_EMAIL','ANOTA_FLEET_DATA_OWNER_ID'] as const;
 export const fleetCookieName='anota-ai-fleet-session';
 const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
-export function independentFleetAuth(){return [...names,'ANOTA_FLEET_AUTH_KEY','ANOTA_FLEET_AUTH_USER_ID'].some(name=>!!process.env[name]);}
+export function independentFleetAuth(){return [...names,'ANOTA_FLEET_AUTH_KEY','ANOTA_FLEET_AUTH_USER_ID','ANOTA_FLEET_SETUP_TOKEN_HASH'].some(name=>!!process.env[name]);}
 function provider():Provider{
  const [raw,secret,email,owner]=names.map(name=>process.env[name]||'');
  let url:URL;try{url=new URL(raw);}catch{throw new AppError('Configure o acesso privado da Minha Frota no servidor.',503);}
@@ -18,10 +19,12 @@ function provider():Provider{
  requireManager(owner);
  return {url:url.origin,secret,email,owner,scope:digest(JSON.stringify([url.origin,digest(secret),email,owner]))};
 }
-async function verify(p:Provider,action:'verify'|'status',password?:string):Promise<Identity>{
+async function verify(p:Provider,action:'verify'|'status'|'initialize',password?:string):Promise<Identity>{
  let response:Response;
- try{response=await fetch(p.url+'/functions/v1/minha-frota-private-auth',{method:'POST',headers:{'Content-Type':'application/json','x-minha-frota-key':p.secret},body:JSON.stringify({action,...(action==='verify'?{email:p.email,password}:{})}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});}
+ try{response=await fetch(p.url+'/functions/v1/minha-frota-private-auth',{method:'POST',headers:{'Content-Type':'application/json','x-minha-frota-key':p.secret},body:JSON.stringify({action,...(action==='verify'?{email:p.email,password}:action==='initialize'?{email:p.email,passwordHash:password}:{})}),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});}
  catch{throw new AppError('O serviço de acesso da Minha Frota está temporariamente indisponível.',503);}
+ if(response.status===409&&action==='initialize')throw new AppError('A senha já foi criada. Entre na Minha Frota.',409);
+ if(response.status===404)throw new AppError('Ative seu acesso exclusivo pelo link de ativação da Minha Frota.',409);
  if(response.status===429)throw new AppError('Muitas tentativas. Aguarde alguns minutos antes de entrar novamente.',429);
  if(response.status===401&&action==='verify')throw new AppError('E-mail ou senha inválidos para este acesso.',401);
  if(!response.ok)throw new AppError('O serviço de acesso da Minha Frota está temporariamente indisponível.',503);
@@ -54,4 +57,18 @@ export async function authorizeFleetOwner(){
  const token=(await cookies()).get(fleetCookieName)?.value;
  if(!token)throw new AppError('Entre na Minha Frota para continuar.',401);
  return (await fleetSession(token)).id;
+}
+
+const derivePassword=promisify(pbkdf2);
+export async function activateFleet(token:unknown,password:unknown){
+ const p=provider(),expected=process.env.ANOTA_FLEET_SETUP_TOKEN_HASH||'',expires=Date.parse(process.env.ANOTA_FLEET_SETUP_EXPIRES_AT||'');
+ if(typeof token!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(token)||! /^[a-f0-9]{64}$/.test(expected)||!Number.isFinite(expires)||expires<=Date.now()||!timingSafeEqual(Buffer.from(digest(token),'hex'),Buffer.from(expected,'hex')))throw new AppError('Este link de ativação não está disponível.',403);
+ if(typeof password!=='string'||password.length<4||password.length>12)throw new AppError('Escolha uma senha de 4 a 12 caracteres.');
+ // This is the only setup path. It cannot replace a credential already stored.
+ const {throttleLocal}=await import('./local-db.ts');throttleLocal('fleet-setup:'+expected,10,600000);
+ const salt=randomBytes(16),hash=await derivePassword(password,salt,600000,32,'sha256');
+ const encoded='pbkdf2_sha256$600000$'+salt.toString('base64url')+'$'+hash.toString('base64url');
+ try{await verify(p,'initialize',encoded);}catch(error){if(!(error instanceof AppError&&error.status===409))throw error;}
+ // Verify the chosen password through the real paid provider before creating a session.
+ return loginFleet(p.email,password);
 }

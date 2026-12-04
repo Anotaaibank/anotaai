@@ -1,6 +1,6 @@
 # Minha Frota no Anotaí
 
-O controle de veículos fica em /minha-frota, no mesmo domínio e serviço do Anotaí. Por padrão usa o login existente e permite acesso apenas às contas de gestão configuradas em ANOTA_MANAGER_USER_IDS. Pode verificar um login exclusivo em uma função privada do projeto pago, sem conta no site que usa esse projeto, com sessão própria e o titular original preservado; consulte docs/fleet-independent-auth.md. Não cria usuários no Auth, nem altera tabelas ou permissões do projeto pago.
+O controle de veículos fica em /minha-frota, no mesmo domínio e serviço do Anotaí. Por padrão usa o login existente e permite acesso apenas às contas de gestão configuradas em ANOTA_MANAGER_USER_IDS. Pode verificar um login exclusivo em uma função privada do projeto pago, sem conta no site que usa esse projeto, com sessão própria e o titular original preservado; consulte docs/fleet-independent-auth.md. Não cria usuários no Auth. O único armazenamento adicional no projeto pago é um esquema privado para a credencial da frota; tabelas e permissões do site existente são preservadas.
 
 Cada conta tem um banco SQLite separado. O nome do arquivo deriva do hash do identificador autenticado; cabeçalhos enviados pelo navegador nunca definem o titular. O diretório padrão é minha-frota ao lado de ANOTA_DATABASE_PATH, portanto /data/minha-frota na implantação existente. Esse diretório deve permanecer no volume persistente e nas cópias de segurança. ANOTA_FLEET_DIRECTORY permite configurar outro diretório persistente.
 
