@@ -2,7 +2,7 @@
 
 A Minha Frota usa uma credencial própria no projeto pago existente, sem usuário no Supabase Auth e sem conta no site Hoje Tocto. E-mail e titular original são fixados no servidor do Anotaí. A sessão da frota não concede acesso ao site ou ao restante do Anotaí. Não se alteram usuários, perfis, clientes, papéis, tabelas, gatilhos ou políticas existentes do Hoje Tocto.
 
-Os carros, donos, custos e locações permanecem no volume atual /data/minha-frota, no arquivo derivado do titular ORIGINAL. A troca do verificador não importa, apaga ou substitui esse banco. Código e migração ficam no repositório Anotaí, nunca em Logos, Tocto ou Experiência.
+No modo paid os carros, proprietários, movimentos e configurações são persistidos no Supabase pago em minha_frota_private.fleet. Cada alteração é salva com controle de revisão. A sessão e o aplicativo web continuam no Anotaí. O banco SQLite original é preservado como cópia da transferência.
 
 ## Armazenamento privado no projeto pago
 
@@ -40,3 +40,7 @@ O token de ativação só cria a credencial se a tabela estiver vazia. Após a c
 8. Validar login REAL, leitura dos carros existentes, logout e persistência. Cadastro ativo e testes sintéticos não equivalem a esse teste.
 
 Enquanto a configuração de produção não estiver ativa e a senha não for confirmada pelo provedor real, não declarar o acesso recuperado.
+
+## Transferência dos registros
+
+Aplicar também a migração private_fleet_data no mesmo esquema privado. O segredo da função deve conter owner com o mesmo UUID de ANOTA_FLEET_DATA_OWNER_ID. Publicar handler.ts, records.ts e index.ts juntos. No serviço icom/anotei, implantar primeiro com ANOTA_FLEET_RECORDS_MODE=copy. Após confirmar que só resta a nova instância, executar node frota-us-start/scripts/migrate-paid.mjs no container. O comando abre somente para leitura o arquivo do titular original, exige consistência das chaves estrangeiras, copia com os IDs e valores originais e compara todos os campos com a releitura do destino. Só então implantar com ANOTA_FLEET_RECORDS_MODE=paid. Nesse modo, uma falha do provedor bloqueia a operação e não alterna o armazenamento. Confirmar login e registros pelo celular. O SQLite deixa de receber atualizações após a troca.
