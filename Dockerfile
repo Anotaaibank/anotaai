@@ -17,6 +17,8 @@ COPY --from=build --chown=node:node /app/public ./public
 COPY --chown=node:node scripts/whatsapp-worker.mjs scripts/deployment-preflight.mjs scripts/app-runtime.mjs ./scripts/
 COPY --chown=node:node deployment/target.json ./deployment/target.json
 RUN mkdir -p /data && chown node:node /data
+COPY --chown=node:node frota-us-start/scripts/migrate-paid.mjs ./frota-us-start/scripts/
+COPY --chown=node:node frota-us-start/server/paid-records.mjs ./frota-us-start/server/
 USER node
 EXPOSE 3000
 CMD ["node", "scripts/app-runtime.mjs"]
