@@ -33,7 +33,7 @@ function sessions(){const db=localDb();db.exec('CREATE TABLE IF NOT EXISTS fleet
 const user=(p:Provider):User=>({id:p.owner,email:p.email,name:p.email.split('@')[0]});
 export async function loginFleet(email:string,password:string){
  const p=provider();
- if(email!==p.email)throw new AppError('E-mail ou senha inválidos para este acesso.',401);
+ if(email!==p.email||typeof password!=='string'||password.length<4||password.length>12)throw new AppError('E-mail ou senha inválidos para este acesso.',401);
  const identity=await verify(p,'verify',password),token=randomBytes(32).toString('base64url');
  const db=sessions();db.prepare('DELETE FROM fleet_private_sessions WHERE expires<=?').run(Date.now());
  db.prepare('INSERT INTO fleet_private_sessions VALUES(?,?,?,?)').run(digest(token),p.scope,identity.version,Date.now()+86400000);
