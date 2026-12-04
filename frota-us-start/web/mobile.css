@@ -88,3 +88,5 @@ footer{font-size:12px;color:#6d816d;padding:22px 36px}.demo-banner{font-size:13p
 
 .stat h2{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}.money-currency{font-size:13px;letter-spacing:0;font-weight:500}.money-number{white-space:nowrap}.compact-money{font-size:.8em}
 @media(max-width:800px){.stat h2{font-size:clamp(18px,5.5vw,24px);gap:4px}.money-currency{font-size:11px}.compact-money{font-size:17px}}
+
+.password-control{display:flex;align-items:center;gap:8px;width:100%}.password-control input{min-width:0;flex:1}.password-toggle{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:10px 12px;flex-shrink:0;border:1px solid #b6c9bd;border-radius:10px;background:#f2f7f3;color:#254d38;font:inherit;font-size:13px;cursor:pointer}.password-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7}.password-toggle:focus-visible{outline:2px solid #318463;outline-offset:2px}
