@@ -11,7 +11,7 @@ $outputDirectory = Join-Path $projectDirectory '.data'
 $configPath = Join-Path $outputDirectory 'fleet-private-auth.supabase.json'
 $serverPath = Join-Path $outputDirectory 'fleet-private-auth.server.env'
 foreach ($item in @($configPath,$serverPath)) { if (Test-Path -LiteralPath $item) { throw 'Ja existem arquivos de configuracao. Preserve-os; nao foram sobrescritos.' } }
-$firstSecure = Read-Host 'Crie uma senha EXCLUSIVA da Minha Frota (15 a 128 caracteres)' -AsSecureString
+$firstSecure = Read-Host 'Crie uma senha EXCLUSIVA da Minha Frota (4 a 12 caracteres)' -AsSecureString
 $secondSecure = Read-Host 'Confirme a nova senha da Minha Frota' -AsSecureString
 $firstPtr = [IntPtr]::Zero
 $secondPtr = [IntPtr]::Zero
@@ -20,7 +20,7 @@ try {
  $secondPtr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secondSecure)
  $first = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($firstPtr)
  $second = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($secondPtr)
- if ($first -cne $second -or $first.Length -lt 15 -or $first.Length -gt 128) { throw 'Senhas diferentes ou tamanho invalido. Nada foi gravado.' }
+ if ($first -cne $second -or $first.Length -lt 4 -or $first.Length -gt 12) { throw 'Senhas diferentes ou tamanho invalido. Nada foi gravado.' }
  $salt = New-Object byte[] 16
  $bridge = New-Object byte[] 32
  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
