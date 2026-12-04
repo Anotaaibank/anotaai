@@ -1,38 +1,42 @@
-# Acesso exclusivo da Minha Frota na infraestrutura paga existente
+# Ativação exclusiva da Minha Frota
 
-## Resultado e fronteira
+A Minha Frota usa uma credencial própria no projeto pago existente, sem usuário no Supabase Auth e sem conta no site Hoje Tocto. E-mail e titular original são fixados no servidor do Anotaí. A sessão da frota não concede acesso ao site ou ao restante do Anotaí. Não se alteram usuários, perfis, clientes, papéis, tabelas, gatilhos ou políticas existentes do Hoje Tocto.
 
-A Minha Frota pode verificar uma credencial exclusiva em uma nova Edge Function do projeto pago, sem criar um usuario no Supabase Auth e sem depender de cadastro no site que usa esse projeto. O e-mail e o titular autorizados sao fixados no servidor do Anotai. Nenhum token do site concede acesso a frota, e a sessao da frota nao concede sessao no site nem no restante do Anotai.
+Os carros, donos, custos e locações permanecem no volume atual /data/minha-frota, no arquivo derivado do titular ORIGINAL. A troca do verificador não importa, apaga ou substitui esse banco. Código e migração ficam no repositório Anotaí, nunca em Logos, Tocto ou Experiência.
 
-Os veiculos, donos, custos e locacoes continuam no volume persistente existente em /data/minha-frota. O identificador ORIGINAL do titular e preservado. Nenhum banco real e importado, substituido ou enviado ao projeto pago. O codigo fica no Anotai, nunca no repositorio Tocto, Experiencia ou Logos.
+## Armazenamento privado no projeto pago
 
-No projeto pago, a unica adicao e a funcao minha-frota-private-auth e o segredo especifico MINHA_FROTA_PRIVATE_AUTH. O codigo nao usa Auth, banco, RPC, Storage, chave mestra ou service_role. Nao muda gatilhos, politicas RLS, clientes, papeis ou permissoes existentes. Supabase Auth e compartilhado por projeto; por isso cadastrar um usuario Auth comum nao oferece esta fronteira entre os sites.
+A migração em fleet-auth-edge/supabase/migrations é aplicada APENAS ao projeto pago identificado, nunca ao banco do Anotaí. Cria o esquema não exposto minha_frota_private e uma tabela credential com uma única linha: e-mail, hash PBKDF2 salgado e data. RLS ativada, sem políticas para usuários. PUBLIC, anon e authenticated não têm acesso.
 
-O isolamento e logico: administradores e segredos de Edge Functions pertencem ao mesmo projeto pago; consumo, disponibilidade e administracao permanecem compartilhados. Nao cria isolamento fisico nem uma segunda franquia. Nao cria projeto adicional, assinatura ou alteracao de limite de gastos. Conferir as cotas existentes antes da ativacao.
+Duas funções públicas SECURITY INVOKER com search_path vazio permitem apenas leitura e inserção inicial. EXECUTE é revogado de PUBLIC, anon e authenticated na mesma transação. Apenas service_role pode chamá-las, com SELECT e INSERT no objeto novo. Não há UPDATE, DELETE, substituição de senha ou redefinição. A inserção de id=1 ON CONFLICT DO NOTHING garante criação única, inclusive com concorrência.
 
-## Protocolo e seguranca
+A Edge Function minha-frota-private-auth chama exclusivamente essas duas RPCs fixas usando a chave padrão fornecida pela plataforma DENTRO da função. A chave do projeto nunca é copiada para o Anotaí ou navegador. Ela não consulta Auth nem tabelas do site. Administradores, cotas e disponibilidade do projeto continuam compartilhados; o isolamento é lógico, sem nova franquia ou assinatura.
 
-O navegador envia e-mail e senha por HTTPS apenas para /minha-frota/api/session. O servidor limita o conjunto de tentativas de login privado a 10 em 10 minutos, valida a origem e chama exclusivamente a funcao configurada, sem seguir redirecionamentos. Outra conta ou e-mail nao sao encaminhados ao destino.
+## Protocolo e sessão
 
-A funcao exige uma chave aleatoria de 256 bits propria da ponte. Sem essa chave, inclusive com JWT de cliente ou administrador do site, responde 403. A funcao verifica um hash PBKDF2-HMAC-SHA256 com 600000 iteracoes e sal aleatorio de 128 bits; senha em texto nao e salva. O segredo nunca vai para o navegador, GitHub ou imagem. A funcao nao permite CORS nem registra senha, hash ou chave. Limita o corpo a 2048 bytes. Somente verify e status existem.
+A função exige a ponte aleatória de 256 bits antes de acessar o armazenamento. Não aceita JWT do site como autorização. verify_jwt=false aplica-se somente a esta função, que verifica sua própria ponte; nenhuma função existente muda. Sem CORS, logs de credenciais ou redirecionamentos. Corpo máximo de 2048 bytes. Ações: status, verify e initialize. A compatibilidade com configuração antiga de hash estático não permite initialize.
 
-A nova funcao usa verify_jwt=false porque faz sua propria autenticacao por chave privada e senha; nao desativa nem altera a autenticacao de nenhuma funcao existente. Nao instalar essa configuracao sobre o config.toml do Tocto. A chave da ponte nao e uma chave Supabase e nao concede acesso a seus dados.
+O login usa /minha-frota/api/session por HTTPS, origem validada e limite global de 10 tentativas em 10 minutos. O servidor fixa o e-mail, destino e titular autorizado. PBKDF2-HMAC-SHA256 com 600000 iterações e sal aleatório de 128 bits; senha de 4 a 12 caracteres conforme pedido do titular. Nenhuma senha em texto é armazenada.
 
-A sessao e opaca, aleatoria, armazenada pelo hash na tabela fleet_private_sessions do SQLite do Anotai. Expira em 24 horas. Cookie anota-ai-fleet-session: HttpOnly, Secure, SameSite Strict, caminho /minha-frota. A cada leitura, status confirma que a credencial privada continua configurada; mudanca da senha invalida a versao anterior. Falha ou restricao do provedor nao remove protecoes nem usa o login antigo como alternativa. Logout exclui somente a sessao solicitada, sem chamadas ao Auth do site.
+Sessão opaca aleatória de 256 bits, guardada por hash no SQLite local, expiração de 24 horas. Cookie HttpOnly, Secure, SameSite Strict e caminho /minha-frota. Status confirma a versão da credencial. Falhas do provedor falham fechadas; o login antigo não é usado como alternativa quando a configuração privada está presente. Logout revoga somente a sessão solicitada.
 
-## Preparacao da senha pelo titular
+## Ativação no endereço definitivo
 
-O titular executa scripts/create-fleet-private-auth.ps1 no PowerShell, passando ProjectRef, OriginalOwnerId e Email, ja conferidos. A senha exclusiva tem de 4 a 12 caracteres, conforme solicitado pelo titular. Ele digita e confirma essa senha em prompt oculto no proprio computador; nunca no chat. O script nao redefine a senha de nenhum sistema. Nao executar com senha de exemplo em producao.
+/minha-frota/ativar recebe um link privado cujo fragmento contém um token de 256 bits. O token não vai no caminho, consulta ou logs HTTP, e é retirado da barra assim que a página abre. O servidor recebe apenas seu hash e uma data limite de ativação. Sem token correto e não vencido, nenhuma credencial é criada. A página pública sozinha não permite tomar posse do acesso.
 
-O script prepara dois arquivos ignorados dentro de .data: fleet-private-auth.supabase.json e fleet-private-auth.server.env. Eles contem segredos e nao devem ser publicados. Recusa sobrescrever arquivos existentes. O primeiro fornece o valor JSON do segredo MINHA_FROTA_PRIVATE_AUTH no projeto pago; o segundo fornece as quatro variaveis do servidor Anotai. Nenhum segredo e mostrado pelo script.
+O titular escolhe e confirma a senha nessa página HTTPS, com Mostrar/Ocultar. POST /minha-frota/api/setup valida origem, corpo, token e prazo antes de gerar o hash. A inserção remota é única e não substitui uma senha já existente. Na mesma requisição o servidor verifica a senha escolhida pelo verificador real antes de criar a sessão e abrir os carros existentes. Se a resposta se perder, repetir a mesma senha permite entrar; uma senha diferente nunca substitui a primeira.
 
-## Publicacao e ativacao
+O token de ativação só cria a credencial se a tabela estiver vazia. Após a criação, a senha é sempre exigida, mesmo com o link antigo. Não há endpoint de redefinição. A página e APIs não fazem cache de dados privados e não enviam credenciais a terceiros.
 
-1. Publicar o codigo do Anotai via repositorio Anotaaibank/anotaai, preservando somente o servico icom/anotei e o volume persistente atual.
-2. Revisar a nova funcao e o segredo com o titular antes da acao de criar acesso na interface. Publicar apenas fleet-auth-edge/index.ts e handler.ts como minha-frota-private-auth no projeto pago conferido. Nao substituir funcao existente com o mesmo nome sem investigar. Nenhuma migracao SQL e necessaria.
-3. O titular prepara a senha. Configurar somente MINHA_FROTA_PRIVATE_AUTH e as variaveis abaixo. Nao solicitar senha no chat. Nao copiar service_role ou credenciais de terceiros.
-4. ANOTA_FLEET_AUTH_URL: origem HTTPS do projeto pago; ANOTA_FLEET_BRIDGE_SECRET: chave da ponte; ANOTA_FLEET_LOGIN_EMAIL: e-mail exclusivo; ANOTA_FLEET_DATA_OWNER_ID: titular ORIGINAL, ja permitido em ANOTA_MANAGER_USER_IDS. Remover variaveis da preparacao antiga ANOTA_FLEET_AUTH_KEY e ANOTA_FLEET_AUTH_USER_ID, se presentes. Configuracao parcial ou antiga falha fechada.
-5. Com todas as variaveis ausentes, o comportamento atual permanece. So ativa quando o destino e o segredo estiverem prontos. Nao abrir cadastro publico, adicionar permissoes ou alterar a senha antiga.
-6. Validar a funcao implantada e o login REAL, feito pelo titular no navegador. Conferir veiculos existentes, recusa de outra conta, logout e persistencia apos reiniciar. Testes sinteticos e cadastro ativo nao substituem esse teste.
+## Publicação
 
-Antes da ativacao, o site continua sujeito ao bloqueio do provedor antigo; a implementacao preparada nao significa que o login ja foi recuperado. O teste real depende de publicacao, configuracao privada e entrada manual da senha pelo titular.
+1. Validar testes, typecheck, build e isolamento SQL com dados sintéticos.
+2. Publicar pelo GitHub Anotaaibank/anotaai, apenas no serviço icom/anotei; manter volume e titular atual.
+3. Aplicar apenas a migração dedicada no projeto pago, após conferir inexistência do esquema e RPCs.
+4. Publicar apenas a função privada e configurar MINHA_FROTA_PRIVATE_AUTH como JSON com mode=database, email e bridgeKey. Não usar senha de exemplo. Não alterar segredos existentes.
+5. Configurar no Anotaí: ANOTA_FLEET_AUTH_URL, ANOTA_FLEET_BRIDGE_SECRET, ANOTA_FLEET_LOGIN_EMAIL e ANOTA_FLEET_DATA_OWNER_ID. Manter o titular original já autorizado em ANOTA_MANAGER_USER_IDS. Acrescentar ANOTA_FLEET_SETUP_TOKEN_HASH e ANOTA_FLEET_SETUP_EXPIRES_AT. Não trocar SUPABASE_URL geral nem copiar service_role.
+6. Gerar os segredos operacionais em memória ou armazenamento local protegido, nunca no GitHub/imagem/log. Não usar os auxiliares temporários localhost ou PowerShell de criação de senha.
+7. Conferir privilégios novos, função privada negando chamadas sem ponte e endpoint de ativação recusando token incorreto. O titular entra a senha na página definitiva.
+8. Validar login REAL, leitura dos carros existentes, logout e persistência. Cadastro ativo e testes sintéticos não equivalem a esse teste.
+
+Enquanto a configuração de produção não estiver ativa e a senha não for confirmada pelo provedor real, não declarar o acesso recuperado.
