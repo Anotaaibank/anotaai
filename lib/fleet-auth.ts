@@ -1,4 +1,5 @@
 import {createHash,randomBytes,pbkdf2,timingSafeEqual} from 'node:crypto';
+import {fleetEnvironment} from '../frota-us-start/server/runtime-config.mjs';
 import {cookies} from 'next/headers';
 import {promisify} from 'node:util';
 import {AppError,uuid,type User} from './model.ts';
@@ -11,9 +12,10 @@ type Identity={email:string;version:string};
 const names=['ANOTA_FLEET_AUTH_URL','ANOTA_FLEET_BRIDGE_SECRET','ANOTA_FLEET_LOGIN_EMAIL','ANOTA_FLEET_DATA_OWNER_ID'] as const;
 export const fleetCookieName='anota-ai-fleet-session';
 const digest=(value:string)=>createHash('sha256').update(value).digest('hex');
-export function independentFleetAuth(){return [...names,'ANOTA_FLEET_AUTH_KEY','ANOTA_FLEET_AUTH_USER_ID','ANOTA_FLEET_SETUP_TOKEN_HASH'].some(name=>!!process.env[name]);}
+export function independentFleetAuth(){const env=fleetEnvironment();return [...names,'ANOTA_FLEET_AUTH_KEY','ANOTA_FLEET_AUTH_USER_ID','ANOTA_FLEET_SETUP_TOKEN_HASH'].some(name=>!!env[name]);}
 function provider():Provider{
- const [raw,secret,email,owner]=names.map(name=>process.env[name]||'');
+ const env=fleetEnvironment();
+ const [raw,secret,email,owner]=names.map(name=>env[name]||'');
  let url:URL;try{url=new URL(raw);}catch{throw new AppError('Configure o acesso privado da Minha Frota no servidor.',503);}
  if(url.protocol!=='https:'||! /^[a-z]{20}\.supabase\.co$/.test(url.hostname)||url.port||url.username||url.password||url.search||url.hash||url.pathname!=='/'||! /^[A-Za-z0-9_-]{43}$/.test(secret)||email!==email.trim().toLowerCase()||email.length>254||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!uuid(owner)||process.env.ANOTA_FLEET_AUTH_KEY||process.env.ANOTA_FLEET_AUTH_USER_ID)throw new AppError('Configure o acesso privado da Minha Frota no servidor.',503);
  requireManager(owner);
@@ -61,7 +63,8 @@ export async function authorizeFleetOwner(){
 
 const derivePassword=promisify(pbkdf2);
 export async function activateFleet(token:unknown,password:unknown){
- const p=provider(),expected=process.env.ANOTA_FLEET_SETUP_TOKEN_HASH||'',expires=Date.parse(process.env.ANOTA_FLEET_SETUP_EXPIRES_AT||'');
+ const env=fleetEnvironment();
+ const p=provider(),expected=env.ANOTA_FLEET_SETUP_TOKEN_HASH||'',expires=Date.parse(env.ANOTA_FLEET_SETUP_EXPIRES_AT||'');
  if(typeof token!=='string'||! /^[A-Za-z0-9_-]{43}$/.test(token)||! /^[a-f0-9]{64}$/.test(expected)||!Number.isFinite(expires)||expires<=Date.now()||!timingSafeEqual(Buffer.from(digest(token),'hex'),Buffer.from(expected,'hex')))throw new AppError('Este link de ativação não está disponível.',403);
  if(typeof password!=='string'||password.length<4||password.length>12)throw new AppError('Escolha uma senha de 4 a 12 caracteres.');
  // This is the only setup path. It cannot replace a credential already stored.
