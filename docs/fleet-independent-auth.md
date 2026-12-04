@@ -22,7 +22,7 @@ A sessao e opaca, aleatoria, armazenada pelo hash na tabela fleet_private_sessio
 
 ## Preparacao da senha pelo titular
 
-O titular executa scripts/create-fleet-private-auth.ps1 no PowerShell, passando ProjectRef, OriginalOwnerId e Email, ja conferidos. Ele digita e confirma uma senha exclusiva em prompt oculto no proprio computador; nunca no chat. O script nao redefine a senha de nenhum sistema. Nao executar com senha de exemplo em producao.
+O titular executa scripts/create-fleet-private-auth.ps1 no PowerShell, passando ProjectRef, OriginalOwnerId e Email, ja conferidos. A senha exclusiva tem de 4 a 12 caracteres, conforme solicitado pelo titular. Ele digita e confirma essa senha em prompt oculto no proprio computador; nunca no chat. O script nao redefine a senha de nenhum sistema. Nao executar com senha de exemplo em producao.
 
 O script prepara dois arquivos ignorados dentro de .data: fleet-private-auth.supabase.json e fleet-private-auth.server.env. Eles contem segredos e nao devem ser publicados. Recusa sobrescrever arquivos existentes. O primeiro fornece o valor JSON do segredo MINHA_FROTA_PRIVATE_AUTH no projeto pago; o segundo fornece as quatro variaveis do servidor Anotai. Nenhum segredo e mostrado pelo script.
 

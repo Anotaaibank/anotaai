@@ -9,7 +9,7 @@ export const dynamic='force-dynamic';
 export async function GET(){if(!independentFleetAuth())return originalGet();try{const token=(await cookies()).get(fleetCookieName)?.value;if(!token)throw new AppError('Entre na Minha Frota para continuar.',401);return json({user:await fleetSession(token)});}catch(error){return failure(error);}}
 export async function POST(request:Request){if(!independentFleetAuth())return originalPost(request);try{
  sameOrigin(request);const input=await body(request),email=typeof input.email==='string'?input.email.trim().toLowerCase():'',password=input.password;
- if(input.action!=='login'||email.length>254||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||typeof password!=='string'||password.length<1||password.length>128)throw new AppError('Confira seu e-mail e senha.');
+ if(input.action!=='login'||email.length>254||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||typeof password!=='string'||password.length<4||password.length>12)throw new AppError('Confira seu e-mail e senha.');
  throttleLocal('fleet-login:private',10,600000);const result=await loginFleet(email,password);
  (await cookies()).set(fleetCookieName,result.token,{httpOnly:true,secure:true,sameSite:'strict',path:'/minha-frota',maxAge:86400});return json({user:result.user});
  }catch(error){return failure(error);}}

@@ -31,7 +31,7 @@ export function createFleetAuthHandler(readSecret:()=>string|undefined){
   if(!input||typeof input!=='object'||(input.action!=='verify'&&input.action!=='status'))return reply(400,{error:'Invalid request'});
   const version=base64url(await crypto.subtle.digest('SHA-256',encoder.encode(config.email+'\0'+config.passwordHash)));
   if(input.action==='status')return reply(200,{email:config.email,version});
-  if(typeof input.email!=='string'||typeof input.password!=='string'||input.password.length<1||input.password.length>128)return reply(401,{error:'Invalid credentials'});
+  if(typeof input.email!=='string'||typeof input.password!=='string'||input.password.length<4||input.password.length>12)return reply(401,{error:'Invalid credentials'});
   try{
    const [,iterations,salt,expected]=config.passwordHash.split('$');
    const key=await crypto.subtle.importKey('raw',encoder.encode(input.password),'PBKDF2',false,['deriveBits']);
