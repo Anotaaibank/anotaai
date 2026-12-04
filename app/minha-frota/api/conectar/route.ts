@@ -18,7 +18,7 @@ export async function POST(request:Request) {
     if (!config) return result(403);
     const owner = config.ANOTA_FLEET_DATA_OWNER_ID;
     requireManager(owner);
-    const copy = await paidRecordsClient(owner,config).read();
+    const copy = await paidRecordsClient(owner,{...process.env,...config}).read();
     if (!copy || !Number.isSafeInteger(copy.revision) || !Array.isArray(copy.records?.vehicles)) return result(503);
     installFleetConfig(raw);
     return result(204);
