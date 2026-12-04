@@ -4,6 +4,7 @@ import {dirname,join,resolve} from 'node:path';
 import application from './application.mjs';
 import schema from './schema.json' with {type:'json'};
 import {createDb} from '../scripts/local-db.mjs';
+import {paidRecordsClient,withPaidRecords} from './paid-records.mjs';
 const databases=new Map(),base='/minha-frota';
 const fail=(message,status)=>Response.json({error:message},{status,headers:{'Cache-Control':'private, no-store'}});
 export function fleetDatabase(userId,directory){
@@ -56,10 +57,18 @@ export async function handleHostedFleet(request,options={}){
    if(options.sameOrigin)options.sameOrigin(request);else if(request.headers.get('origin')!==new URL(request.url).origin)return fail('Origem não autorizada.',403);
    payload=await readFleetBody(request,path==='/api/import'?1048576:30000);
   }
-  const DB=fleetDatabase(userId,options.directory);
-  if(path==='/api/import'&&request.method==='POST')return await importSnapshot(DB,payload,userId);
-  const headers=new Headers({'oai-authenticated-user-id':userId});
-  if(payload){headers.set('Content-Type','application/json');headers.set('Origin',url.origin);}
-  return await application.fetch(new Request(url,{method:request.method,headers,...(payload?{body:JSON.stringify(payload)}:{})}),{DB});
+  const mode=process.env.ANOTA_FLEET_RECORDS_MODE;
+  const execute=async(DB)=>{
+    if(path==='/api/import'&&request.method==='POST')return await importSnapshot(DB,payload,userId);
+    const headers=new Headers({'oai-authenticated-user-id':userId});
+    if(payload){headers.set('Content-Type','application/json');headers.set('Origin',url.origin);}
+    return await application.fetch(new Request(url,{method:request.method,headers,...(payload?{body:JSON.stringify(payload)}:{})}),{DB});
+  };
+  if (mode==='paid') {
+    return await withPaidRecords(paidRecordsClient(userId),()=>createDb(':memory:',schema),request.method==='POST',execute);
+  }
+  if (mode && mode!=='copy') return fail('Configuração de armazenamento inválida.',503);
+  if (mode==='copy' && request.method!=='GET') return fail('Estamos transferindo sua frota. Aguarde para salvar.',503);
+  return await execute(fleetDatabase(userId,options.directory));
  }catch(error){const status=Number(error?.status)||500;return fail(status===401?'Entre no Anotaí para acessar a sua frota.':status===403?'A Minha Frota está disponível para a conta de gestão do Anotaí.':status>=500?'Não foi possível acessar a frota. Tente novamente.':error.message,status);}
 }
