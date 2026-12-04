@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto';
 import {mkdirSync} from 'node:fs';
 import {dirname,join,resolve} from 'node:path';
+import {fleetEnvironment} from './runtime-config.mjs';
 import application from './application.mjs';
 import schema from './schema.json' with {type:'json'};
 import {createDb} from '../scripts/local-db.mjs';
@@ -57,7 +58,8 @@ export async function handleHostedFleet(request,options={}){
    if(options.sameOrigin)options.sameOrigin(request);else if(request.headers.get('origin')!==new URL(request.url).origin)return fail('Origem não autorizada.',403);
    payload=await readFleetBody(request,path==='/api/import'?1048576:30000);
   }
-  const mode=process.env.ANOTA_FLEET_RECORDS_MODE;
+  const env=fleetEnvironment();
+  const mode=env.ANOTA_FLEET_RECORDS_MODE;
   const execute=async(DB)=>{
     if(path==='/api/import'&&request.method==='POST')return await importSnapshot(DB,payload,userId);
     const headers=new Headers({'oai-authenticated-user-id':userId});
@@ -65,7 +67,7 @@ export async function handleHostedFleet(request,options={}){
     return await application.fetch(new Request(url,{method:request.method,headers,...(payload?{body:JSON.stringify(payload)}:{})}),{DB});
   };
   if (mode==='paid') {
-    return await withPaidRecords(paidRecordsClient(userId),()=>createDb(':memory:',schema),request.method==='POST',execute);
+    return await withPaidRecords(paidRecordsClient(userId,env),()=>createDb(':memory:',schema),request.method==='POST',execute);
   }
   if (mode && mode!=='copy') return fail('Configuração de armazenamento inválida.',503);
   if (mode==='copy' && request.method!=='GET') return fail('Estamos transferindo sua frota. Aguarde para salvar.',503);
